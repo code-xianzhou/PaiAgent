@@ -1,0 +1,26 @@
+# Dependencies
+frontend/node_modules/
+backend/target/
+
+# Tools (portable JDK/Node)
+.tools/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Build output
+frontend/dist/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
