@@ -11,8 +11,29 @@ import {
 } from '@xyflow/react';
 import { v4 as uuidv4 } from 'uuid';
 import type { DebugMessage } from '../types';
-import { defaultNodes, defaultEdges } from '../mock/workflow';
 import { workflowApi } from '../utils/api';
+
+// 创建默认的 input 和 output 节点
+const createDefaultInputNode = (id?: string): Node => ({
+  id: id || `input-${uuidv4().slice(0, 8)}`,
+  type: 'inputNode',
+  position: { x: 350, y: 40 },
+  data: { label: '输入', category: 'input', config: {} },
+  deletable: false, // 不可删除
+});
+
+const createDefaultOutputNode = (id?: string): Node => ({
+  id: id || `output-${uuidv4().slice(0, 8)}`,
+  type: 'outputNode',
+  position: { x: 350, y: 560 },
+  data: { label: '输出', category: 'output', config: { outputs: [], responseTemplate: '{{output}}' } },
+  deletable: false, // 不可删除
+});
+
+const createInitialNodes = (): Node[] => [
+  createDefaultInputNode('input-1'),
+  createDefaultOutputNode('output-1'),
+];
 
 interface WorkflowState {
   // Workflow
@@ -60,8 +81,8 @@ const nodeTypeMap: Record<string, string> = {
 export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   workflowId: uuidv4(),
   workflowName: 'qoder5',
-  nodes: defaultNodes,
-  edges: defaultEdges,
+  nodes: createInitialNodes(),
+  edges: [],
   selectedNodeId: null,
 
   debugOpen: false,
@@ -113,6 +134,11 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   },
 
   deleteNode: (nodeId) => {
+    const node = get().nodes.find((n) => n.id === nodeId);
+    // 阻止删除 input 和 output 节点
+    if (node && (node.data?.category === 'input' || node.data?.category === 'output')) {
+      return;
+    }
     set({
       nodes: get().nodes.filter((n) => n.id !== nodeId),
       edges: get().edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
@@ -123,25 +149,12 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   setWorkflowName: (name) => set({ workflowName: name }),
 
   newWorkflow: () => {
-    const inputId = `input-${uuidv4().slice(0, 8)}`;
-    const outputId = `output-${uuidv4().slice(0, 8)}`;
+    const inputNode = createDefaultInputNode();
+    const outputNode = createDefaultOutputNode();
     set({
       workflowId: uuidv4(),
       workflowName: '新工作流',
-      nodes: [
-        {
-          id: inputId,
-          type: 'inputNode',
-          position: { x: 350, y: 40 },
-          data: { label: '输入', category: 'input', config: {} },
-        },
-        {
-          id: outputId,
-          type: 'outputNode',
-          position: { x: 350, y: 300 },
-          data: { label: '输出', category: 'output', config: { outputs: [], responseTemplate: '{{output}}' } },
-        },
-      ],
+      nodes: [inputNode, outputNode],
       edges: [],
       selectedNodeId: null,
       debugMessages: [],
@@ -149,10 +162,22 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
   },
 
   loadWorkflow: (data) => {
+    let { nodes } = data;
+    const hasInput = nodes.some((n) => (n.data as Record<string, unknown>)?.category === 'input');
+    const hasOutput = nodes.some((n) => (n.data as Record<string, unknown>)?.category === 'output');
+
+    // 如果加载的工作流缺少 input/output 节点，自动补充
+    if (!hasInput) {
+      nodes = [createDefaultInputNode(), ...nodes];
+    }
+    if (!hasOutput) {
+      nodes = [...nodes, createDefaultOutputNode()];
+    }
+
     set({
       workflowId: data.id,
       workflowName: data.name,
-      nodes: data.nodes,
+      nodes,
       edges: data.edges,
       selectedNodeId: null,
       debugMessages: [],
