@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: paiagent
+    env: java
+    region: oregon
+    plan: free
+    buildCommand: |
+      # Build frontend first
+      cd frontend
+      npm install
+      npm run build
+      cd ..
+      # Copy frontend build to backend static resources
+      mkdir -p backend/src/main/resources/static
+      cp -r frontend/dist/* backend/src/main/resources/static/
+      # Build backend with Maven
+      cd backend
+      mvn clean package -DskipTests
+    startCommand: cd backend && java -jar target/*.jar
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: default
+      - key: JAVA_OPTS
+        value: "-Xmx256m"
+    healthCheckPath: /api/health
+    autoDeploy: true
